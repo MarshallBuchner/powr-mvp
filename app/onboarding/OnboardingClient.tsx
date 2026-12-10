@@ -1,5 +1,7 @@
 "use client";
 
+import { track } from "@vercel/analytics";
+
 import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -106,6 +108,7 @@ export default function OnboardingClient() {
         );
         return;
       }
+      if (data.firstSetup && data.canMeasureAds) track("registration_completed");
       router.replace(next.startsWith("/") ? next : "/");
       router.refresh();
     } catch {

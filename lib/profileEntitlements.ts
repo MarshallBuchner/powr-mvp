@@ -3,7 +3,7 @@ import {
   type EntitlementState,
   defaultEntitlements,
   remainingAssessments,
-  canRunAssessment,
+  ACCOUNT_FREE_ASSESSMENTS,
 } from "@/lib/assessmentBilling";
 import {
   FOUNDING_ACCESS_MONTHS,
@@ -151,11 +151,15 @@ export async function readProfileEntitlements(
 export async function readProfileEntitlementBundle(
   supabase: SupabaseClient,
   user: Pick<User, "id" | "email" | "email_confirmed_at">,
+  guestUsed = 0,
 ): Promise<{ state: EntitlementState; founding: FoundingBalance | null }> {
   await activateFoundingAthleteIfEligible(user);
   const row = await ensureProfileRow(supabase, user.id, user.email);
+  const state = guestUsed > 0 && !row.free_assessments_used
+    ? await mergeDeviceIntoProfile(supabase, { freeUsed: 1, credits: 0 })
+    : entitlementsFromProfile(row);
   return {
-    state: entitlementsFromProfile(row),
+    state,
     founding: foundingFromProfile(row),
   };
 }
@@ -166,7 +170,7 @@ export async function mergeDeviceIntoProfile(
   device: Pick<EntitlementState, "freeUsed" | "credits">,
 ): Promise<EntitlementState> {
   const { data, error } = await supabase.rpc("merge_assessment_entitlement", {
-    p_free_used: Math.max(0, device.freeUsed),
+    p_free_used: Math.min(1, Math.max(0, device.freeUsed)),
     p_credits: 0,
   });
 
@@ -177,17 +181,19 @@ export async function mergeDeviceIntoProfile(
 export function remainingWithFounding(
   state: EntitlementState,
   founding: FoundingBalance | null | undefined,
+  allowance = ACCOUNT_FREE_ASSESSMENTS,
 ): number {
   const foundingLeft = founding?.active ? founding.monthRemaining : 0;
-  return foundingLeft + remainingAssessments(state);
+  return foundingLeft + remainingAssessments(state, allowance);
 }
 
 export function canRunWithFounding(
   state: EntitlementState,
   founding: FoundingBalance | null | undefined,
+  allowance = ACCOUNT_FREE_ASSESSMENTS,
 ): boolean {
   if (founding?.active && founding.monthRemaining > 0) return true;
-  return canRunAssessment(state);
+  return remainingAssessments(state, allowance) > 0;
 }
 
 /** Atomic consume via RPC (FOR UPDATE). Not read→calc→update. */
@@ -263,13 +269,14 @@ export function entitlementResponse(
 ) {
   const unlimited = Boolean(options?.unlimited);
   const founding = options?.founding ?? null;
+  const allowance = source === "profile" ? ACCOUNT_FREE_ASSESSMENTS : 1;
   const foundingActive = Boolean(founding?.active);
-  const remaining = remainingWithFounding(state, founding);
+  const remaining = remainingWithFounding(state, founding, allowance);
 
   return {
     ...state,
     remaining,
-    canRun: unlimited || canRunWithFounding(state, founding),
+    canRun: unlimited || remaining > 0,
     source,
     unlimited,
     /** Active Founding Athlete window — no emails or allowlist data. */

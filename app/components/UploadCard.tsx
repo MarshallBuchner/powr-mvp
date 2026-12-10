@@ -348,7 +348,7 @@ export default function UploadCard({ onAnalyze }: UploadCardProps) {
     if (
       !unlimited &&
       !(foundingAthlete && foundingMonthRemaining > 0) &&
-      !localCanRunAssessment()
+      remaining <= 0
     ) {
       setNeedsUpgrade(true);
       track("upgrade_viewed", { source: "upload_blocked" });
@@ -403,8 +403,8 @@ export default function UploadCard({ onAnalyze }: UploadCardProps) {
           ? `Founding Athlete — complimentary renews next month · ${remaining} from your balance`
           : "Founding Athlete — complimentary assessments renew next month"
       : remaining > 0
-        ? `${remaining} free assessment${remaining === 1 ? "" : "s"} remaining`
-        : "Free assessment used — unlock a pack to continue";
+        ? `${remaining} assessment${remaining === 1 ? "" : "s"} remaining`
+        : "Free allowance used";
 
   const showPackHint =
     !unlimited &&
@@ -602,12 +602,14 @@ export default function UploadCard({ onAnalyze }: UploadCardProps) {
       ) : null}
       {showPackHint ? (
         <p className="assessment-quota-hint">
-          Then {ASSESSMENT_PACK_CREDITS} more assessments for{" "}
+          Register for three free assessments in total. After that, get {ASSESSMENT_PACK_CREDITS} more assessments for{" "}
           {ASSESSMENT_PACK_PRICE_CAD} — no subscription.
         </p>
       ) : null}
 
-      {showUpgradePanel ? (
+      {showUpgradePanel && consentMode === "guest" ? (
+        <Link href="/login?next=%2F%23start-assessment">Create your free account and unlock two more assessments.</Link>
+      ) : showUpgradePanel ? (
         <UpgradePanel source="upload_card" remaining={remaining} />
       ) : null}
 

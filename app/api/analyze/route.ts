@@ -1,3 +1,4 @@
+import { reserveGuestAssessment } from "@/lib/guestAssessmentLimit";
 import OpenAI from "openai";
 import {
   evaluateAccountConsent,
@@ -69,6 +70,7 @@ async function getAuthedUser() {
 }
 
 export async function POST(request: NextRequest) {
+  let finishGuest: ((completed: boolean) => Promise<void>) | null = null;
   try {
     const openai = getOpenAIClient();
     if (!openai) {
@@ -104,6 +106,7 @@ export async function POST(request: NextRequest) {
         const bundle = await readProfileEntitlementBundle(
           authed.supabase,
           authed.user,
+          cookieEntitlement.freeUsed,
         );
         entitlement = bundle.state;
         founding = bundle.founding;
@@ -142,7 +145,7 @@ export async function POST(request: NextRequest) {
           success: true,
           replayed: true,
           analysis: report.analysis,
-          remaining: remainingWithFounding(entitlement, founding),
+          remaining: remainingWithFounding(entitlement, founding, authed ? 3 : 1),
           entitlements: {
             ...entitlement,
             unlockedSessionIds: cookieEntitlement.unlockedSessionIds,
@@ -183,7 +186,7 @@ export async function POST(request: NextRequest) {
 
     // Founder override: never 402; balances are not consumed below.
     // Founding athletes use monthly complimentary allowance before paid credits.
-    if (!founderUnlimited && !canRunWithFounding(entitlement, founding)) {
+    if (!founderUnlimited && !canRunWithFounding(entitlement, founding, authed ? 3 : 1)) {
       const foundingExhausted =
         Boolean(founding?.active) && founding!.monthRemaining <= 0;
       // Reaching here means free + paid are also empty.
@@ -193,7 +196,7 @@ export async function POST(request: NextRequest) {
           error: "free_assessment_used",
           message: foundingExhausted
             ? foundingAllowanceExhaustedMessage({ hasOtherBalance: false })
-            : "You've used your free assessment. Unlock a pack to analyze another clip.",
+            : authed ? "Continue your development — five more assessments for $4.99 CAD." : "Create your free account and unlock two more assessments.",
           remaining: 0,
           foundingAthlete: Boolean(founding?.active),
           foundingMonthRemaining: founding?.active
@@ -244,6 +247,15 @@ export async function POST(request: NextRequest) {
       hasAttemptId: Boolean(attemptId),
       authed: Boolean(authed),
     });
+    if (!authed) {
+      if (!deviceKeyHash) {
+        return NextResponse.json({ success: false, error: "device_key_required" }, { status: 400 });
+      }
+      finishGuest = await reserveGuestAssessment(request, deviceKeyHash);
+      if (!finishGuest) {
+        return NextResponse.json({ success: false, error: "guest_limit", message: "Guest assessment limit reached. Sign in to continue." }, { status: 429 });
+      }
+    }
     const startedAt = Date.now();
     if (attemptId) {
       await claimAnalysisAttempt({ attemptId, ownerUserId, deviceKeyHash });
@@ -462,6 +474,12 @@ Return a development assessment suitable for POWR.
       },
     });
 
+    console.info("[POWR:analyze] model_usage", {
+      model: response.model,
+      inputTokens: response.usage?.input_tokens,
+      cachedTokens: response.usage?.input_tokens_details?.cached_tokens,
+      outputTokens: response.usage?.output_tokens,
+    });
     const rawAnalysis = JSON.parse(response.output_text) as Record<
       string,
       unknown
@@ -502,7 +520,7 @@ Return a development assessment suitable for POWR.
     // Founder unlimited: skip consume entirely — balances stay untouched.
     let nextEntitlement: EntitlementState;
     let nextFounding: FoundingBalance | null = founding;
-    let remaining = remainingWithFounding(entitlement, founding);
+    let remaining = remainingWithFounding(entitlement, founding, authed ? 3 : 1);
     if (founderUnlimited && authed) {
       nextEntitlement = {
         ...entitlement,
@@ -512,11 +530,7 @@ Return a development assessment suitable for POWR.
     } else if (authed) {
       const consumed = await consumeProfileAssessment(authed.supabase);
       if (!consumed.ok) {
-        // Extremely rare race after a successful model response — still return
-        // the analysis; balance already reflects empty/competitor win.
-        console.error("POWR consume race after successful analysis", {
-          remaining: consumed.remaining,
-        });
+        return NextResponse.json({ success: false, error: "free_assessment_used", remaining: 0 }, { status: 402 });
       }
       nextEntitlement = {
         ...consumed.state,
@@ -525,6 +539,8 @@ Return a development assessment suitable for POWR.
       nextFounding = consumed.founding;
       remaining = consumed.remaining;
     } else {
+      await finishGuest!(true);
+      finishGuest = null;
       nextEntitlement = consumeAssessment(cookieEntitlement);
       remaining = remainingAssessments(nextEntitlement);
     }
@@ -591,6 +607,8 @@ Return a development assessment suitable for POWR.
         : {}),
       ...(measurement ? { marketingEventId: measurement.id } : {}),
       analysis,
+      freeAssessment: nextEntitlement.freeUsed > entitlement.freeUsed,
+      measureUsage: measureAdult && measureConsent,
       remaining,
       entitlements: nextEntitlement,
       source: authed ? "profile" : "device",
@@ -618,5 +636,7 @@ Return a development assessment suitable for POWR.
       },
       { status: 500 },
     );
+  } finally {
+    if (finishGuest) await finishGuest(false).catch(() => console.error("Guest reservation release failed"));
   }
 }

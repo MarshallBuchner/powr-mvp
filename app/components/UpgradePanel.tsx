@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { track } from "@vercel/analytics";
+import { trackAccountEvent } from "./trackAccountEvent";
 import {
   ASSESSMENT_PACK_CREDITS,
   ASSESSMENT_PACK_PRICE_CAD,
@@ -23,15 +23,16 @@ export default function UpgradePanel({
   variant = "default",
 }: Props) {
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
   const isProgressOffer = variant !== "default";
   const offerHeading = variant === "pricing"
     ? "Make your next assessment count."
-    : "Your first assessment is just the beginning.";
+    : "Continue your development — five more assessments for $4.99 CAD.";
 
   async function startCheckout() {
     if (loading) return;
     setLoading(true);
-    track("upgrade_clicked", { source, remaining });
+    setError("");
 
     try {
       const response = await fetch("/api/assessments/checkout", {
@@ -56,10 +57,12 @@ export default function UpgradePanel({
         return;
       }
 
-      window.location.assign(data.url || "/unlock?preview=1");
+      if (!response.ok || !data.url) throw new Error("Checkout unavailable");
+      await trackAccountEvent("checkout_initiated", { source });
+      window.location.assign(data.url);
     } catch (error) {
       console.error("POWR assessment checkout failed", error);
-      window.location.assign("/unlock?preview=1");
+      setError("Checkout is unavailable right now. Please try again later.");
     } finally {
       setLoading(false);
     }
@@ -75,7 +78,7 @@ export default function UpgradePanel({
           ? offerHeading
           : remaining > 0
           ? `${remaining} assessment${remaining === 1 ? "" : "s"} left`
-          : "You’ve used your free assessment"}
+          : "Continue your development — five more assessments for $4.99 CAD."}
       </h3>
       {isProgressOffer ? (
         <>
@@ -110,6 +113,7 @@ export default function UpgradePanel({
             ? "Track My Progress →"
             : `Get ${ASSESSMENT_PACK_CREDITS} assessments — ${ASSESSMENT_PACK_PRICE_CAD}`}
       </button>
+      {error ? <p role="alert">{error}</p> : null}
       {variant === "progress" ? (
         <Link href="/pricing" className="upgrade-details-link">See how the assessment pack works</Link>
       ) : null}

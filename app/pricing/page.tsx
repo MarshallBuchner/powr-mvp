@@ -5,7 +5,7 @@ import UpgradePanel from "../components/UpgradePanel";
 export const metadata: Metadata = {
   title: "Track Your Skating Progress | POWR Pricing",
   description:
-    "Assess, train, reassess, and see what’s changed. Five skating assessments for $19 CAD. One-time purchase, no subscription. Your first assessment is free.",
+    "Assess, train, reassess, and see what’s changed. Five skating assessments for $4.99 CAD. One-time purchase, no subscription. Start free and register for two more free assessments.",
 };
 
 const progression = [
@@ -47,9 +47,14 @@ export default function PricingPage() {
 
       <section className="pricing-free" aria-labelledby="pricing-free-title">
         <p className="eyebrow">START WITH YOUR FIRST REPORT</p>
-        <h2 id="pricing-free-title">Your first assessment is free. The full report is yours.</h2>
-        <p>No signup or payment required to see your first report. Create a free account whenever you want to save it.</p>
+        <h2 id="pricing-free-title">Start free and register for two more free assessments. The full report is yours.</h2>
+        <p>No signup or payment required to see your first report. Register for two more free assessments. Every assessment includes the complete development report.</p>
         <Link href="/#start-assessment" className="secondary-button">Try my free assessment →</Link>
+      </section>
+      <section aria-label="Pricing questions">
+        <h2>Pricing questions</h2>
+        <details><summary>Does a free assessment include the whole report?</summary><p>Yes. Every free and paid assessment includes the complete development report.</p></details>
+        <details><summary>Will I be charged again automatically?</summary><p>No. Each $4.99 CAD purchase adds five assessments to your account. Buy another pack whenever you choose.</p></details>
       </section>
       <p className="pricing-footnote">POWR provides AI-assisted development feedback. Scores are estimates, and improvement depends on your practice and clip quality.</p>
     </main>

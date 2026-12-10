@@ -126,6 +126,7 @@ function setup({ authed = false, missingTable = false, persistDelayMs = 0, balan
   const state = () => ({ freeUsed: 1 - free, credits: 0, unlockedSessionIds: [] });
   const mocks = {
     openai: OpenAI,
+    "@/lib/guestAssessmentLimit": { reserveGuestAssessment: async () => async () => {} },
     '@/lib/supabase/admin': admin,
     '@/lib/supabase/config': { isSupabaseConfigured: () => authed },
     '@/lib/supabase/server': {

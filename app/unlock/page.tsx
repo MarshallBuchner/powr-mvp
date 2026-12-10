@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { track } from "@vercel/analytics";
+import { trackAccountEvent } from "../components/trackAccountEvent";
 import { ASSESSMENT_PACK_CREDITS } from "@/lib/assessmentBilling";
 import { SUPPORT_EMAIL, SUPPORT_MAILTO } from "@/lib/support";
 
@@ -63,11 +63,13 @@ function UnlockClient() {
         setCreditsGranted(data.creditsGranted || ASSESSMENT_PACK_CREDITS);
         setRemaining(data.remaining || 0);
         setStatus("success");
-        track("assessment_pack_unlocked", {
-          preview: Boolean(data.preview),
+        if (sessionId && !sessionStorage.getItem(`powr:measured:${sessionId}`)) {
+          sessionStorage.setItem(`powr:measured:${sessionId}`, "1");
+          void trackAccountEvent("assessment_pack_unlocked", {
           credits: data.creditsGranted || ASSESSMENT_PACK_CREDITS,
-          source: data.source || "device",
-        });
+            source: data.source || "device",
+          });
+        }
       } catch (error) {
         console.error("POWR unlock verify failed", error);
         setStatus("error");

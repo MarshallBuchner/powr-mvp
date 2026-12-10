@@ -1,7 +1,8 @@
 export const FREE_ASSESSMENTS = 1;
+export const ACCOUNT_FREE_ASSESSMENTS = 3;
 export const ASSESSMENT_PACK_CREDITS = 5;
-export const ASSESSMENT_PACK_PRICE_CAD = "$19 CAD";
-export const ASSESSMENT_PACK_AMOUNT_CENTS = 1900;
+export const ASSESSMENT_PACK_PRICE_CAD = "$4.99 CAD";
+export const ASSESSMENT_PACK_AMOUNT_CENTS = 499;
 export const ASSESSMENT_PRODUCT_NAME = "POWR Skating Assessment Pack";
 export const ASSESSMENT_PRODUCT_ID = "powr_assessment_pack";
 
@@ -23,8 +24,8 @@ export function defaultEntitlements(): EntitlementState {
   };
 }
 
-export function remainingAssessments(state: EntitlementState) {
-  const freeLeft = Math.max(0, FREE_ASSESSMENTS - state.freeUsed);
+export function remainingAssessments(state: EntitlementState, allowance = FREE_ASSESSMENTS) {
+  const freeLeft = Math.max(0, allowance - state.freeUsed);
   return freeLeft + Math.max(0, state.credits);
 }
 
