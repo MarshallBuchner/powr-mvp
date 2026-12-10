@@ -93,6 +93,8 @@ export default function ReportV2Flow({
     useState<(typeof DRILL_FILTERS)[number]>("All");
   const [activeDrill, setActiveDrill] = useState<ReportV2Drill | null>(null);
   const [remaining, setRemaining] = useState(() => getLocalRemainingAssessments());
+  const [freeUsed, setFreeUsed] = useState<number | null>(null);
+  const [guest, setGuest] = useState(false);
   const [unlimited, setUnlimited] = useState(false);
   const [foundingAthlete, setFoundingAthlete] = useState(false);
   const [foundingMonthRemaining, setFoundingMonthRemaining] = useState(0);
@@ -108,6 +110,8 @@ export default function ReportV2Flow({
       const balance = await fetchEntitlementBalance();
       if (!cancelled && balance) {
         setRemaining(balance.remaining);
+        setFreeUsed(balance.freeUsed);
+        setGuest(balance.source === "device");
         setUnlimited(Boolean(balance.unlimited));
         setFoundingAthlete(Boolean(balance.foundingAthlete));
         setFoundingMonthRemaining(
@@ -686,10 +690,15 @@ export default function ReportV2Flow({
         )}
       </footer>
 
+      {!demoMode && !isSample && !unlimited && !foundingAthlete && freeUsed === 1 && guest ? (
+        <a className="secondary-button" href="/login?next=%2F%23start-assessment">Create your free account and unlock two more assessments.</a>
+      ) : !demoMode && !isSample && !guest && !unlimited && !foundingAthlete && freeUsed === 2 ? (
+        <p>You have one free assessment remaining.</p>
+      ) : null}
       {!demoMode &&
       !isSample &&
       !unlimited &&
-      remaining <= 0 &&
+      !guest && freeUsed !== null && remaining <= 0 &&
       !(foundingAthlete && foundingMonthRemaining > 0) ? (
         <section className="rv2-progress-offer" aria-label="Keep measuring your progress">
           <UpgradePanel source="report" remaining={remaining} variant="progress" />

@@ -11,6 +11,7 @@ import { createClient } from "@/lib/supabase/server";
 
 function getBaseUrl(request: NextRequest) {
   const configured =
+    (process.env.VERCEL_ENV === "preview" && process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : undefined) ||
     process.env.NEXT_PUBLIC_SITE_URL ||
     process.env.SITE_URL ||
     process.env.NEXT_PUBLIC_APP_URL;
@@ -26,7 +27,7 @@ function getBaseUrl(request: NextRequest) {
 
 function getStripeClient() {
   const secretKey = process.env.STRIPE_SECRET_KEY;
-  if (!secretKey) return null;
+  if (!secretKey?.startsWith("sk_test_")) return null;
   return new Stripe(secretKey, {
     apiVersion: "2026-08-26.dahlia",
   });
@@ -77,9 +78,15 @@ export async function POST(request: NextRequest) {
     }
 
     const configuredPriceId =
-      process.env.STRIPE_ASSESSMENT_PRICE_ID ||
-      process.env.NEXT_PUBLIC_STRIPE_ASSESSMENT_PRICE_ID;
+      process.env.STRIPE_TEST_ASSESSMENT_PACK_499_PRICE_ID;
 
+    if (configuredPriceId) {
+      const price = await stripe.prices.retrieve(configuredPriceId);
+      if (price.livemode || !price.active || price.currency !== "cad" ||
+          price.type !== "one_time" || price.unit_amount !== ASSESSMENT_PACK_AMOUNT_CENTS) {
+        return NextResponse.json({ error: "incorrect_test_price" }, { status: 503 });
+      }
+    }
     const lineItems = configuredPriceId
       ? [{ price: configuredPriceId, quantity: 1 }]
       : [

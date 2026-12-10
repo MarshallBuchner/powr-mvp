@@ -403,7 +403,7 @@ export default function AnalysisScreen({
               );
             }
             if (!response.ok || !result.success) {
-              throw new Error(result.error || "Analysis failed.");
+              throw new Error(result.message || result.error || "Analysis failed.");
             }
 
             // Consume/mirror entitlements as soon as the API succeeds —
@@ -420,10 +420,12 @@ export default function AnalysisScreen({
             );
             stashEvidenceFrames(evidenceMoments);
 
-            track("analysis_succeeded", {
-              goal: current.goal,
-              remaining: result.remaining,
-            });
+            if (result.measureUsage && !result.replayed) {
+              track("analysis_succeeded", {
+                free: Boolean(result.freeAssessment),
+                repeat: !result.freeAssessment || result.entitlements?.freeUsed > 1,
+              });
+            }
 
             const sharePath =
               typeof result.sharePath === "string" ? result.sharePath : undefined;

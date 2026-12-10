@@ -39,6 +39,7 @@ export async function GET(request: NextRequest) {
       const { state, founding } = await readProfileEntitlementBundle(
         authed.supabase,
         authed.user,
+        device.freeUsed,
       );
       const unlimited = isFounderUnlimited(authed.user.email);
       const response = NextResponse.json(
@@ -75,7 +76,7 @@ export async function POST(request: NextRequest) {
 
   const cookie = readEntitlementCookie(request);
   const deviceMerged: EntitlementState = {
-    freeUsed: Math.max(cookie.freeUsed, deviceIncoming.freeUsed),
+    freeUsed: Math.min(1, Math.max(cookie.freeUsed, deviceIncoming.freeUsed)),
     credits: Math.max(cookie.credits, deviceIncoming.credits),
     unlockedSessionIds: Array.from(
       new Set([...cookie.unlockedSessionIds, ...deviceIncoming.unlockedSessionIds]),

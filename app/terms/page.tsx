@@ -112,7 +112,7 @@ export default function TermsPage() {
         <h2>7. Payments, packs, and founder access</h2>
         <p>
           Paid assessment packs (currently advertised as a one-time purchase of
-          assessment credits, such as 5 assessments for $19 CAD) are processed by
+          assessment credits, such as 5 assessments for $4.99 CAD) are processed by
           Stripe. Prices and pack sizes may change; the checkout page controls
           the price you pay. Taxes may apply.
         </p>

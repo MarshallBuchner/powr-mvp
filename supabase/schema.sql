@@ -306,7 +306,7 @@ begin
   end if;
 
   if consumed_from is null then
-    if fre < 1 then
+    if fre < 3 then
       fre := fre + 1;
       consumed_from := 'free';
     elsif cred > 0 then
@@ -568,3 +568,31 @@ create index if not exists analysis_results_created_at_idx
 -- Service role only: RLS on with no policies; revoke direct client access.
 alter table public.analysis_results enable row level security;
 revoke all on table public.analysis_results from anon, authenticated;
+
+-- Service-only guest admission. Network keys rotate daily and store no raw IP.
+create table if not exists public.assessment_guest_limits (
+  bucket text primary key,
+  attempts integer not null,
+  expires_at timestamptz not null
+);
+alter table public.assessment_guest_limits enable row level security;
+revoke all on public.assessment_guest_limits from public, anon, authenticated;
+
+create or replace function public.reserve_guest_assessment(p_device text, p_network text)
+returns boolean language plpgsql security definer set search_path = public as $$
+begin
+  delete from assessment_guest_limits where expires_at <= now();
+  if p_network is not null then
+    insert into assessment_guest_limits values ('net:' || p_network, 1, now() + interval '1 day')
+      on conflict (bucket) do update set attempts = assessment_guest_limits.attempts + 1
+      where assessment_guest_limits.attempts < 8;
+    if not found then return false; end if;
+  end if;
+  insert into assessment_guest_limits values ('device:' || p_device, 1, now() + interval '10 minutes')
+    on conflict do nothing;
+  return found;
+end;
+$$;
+revoke all on function public.reserve_guest_assessment(text,text) from public, anon, authenticated;
+grant execute on function public.reserve_guest_assessment(text,text) to service_role;
+grant select, update, delete on public.assessment_guest_limits to service_role;

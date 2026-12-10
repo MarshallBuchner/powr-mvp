@@ -62,6 +62,8 @@ const personalizedCoachSummary =
   const [savedId, setSavedId] = useState<string | null>(null);
   const isSample = isSampleReport(request);
   const [remaining, setRemaining] = useState(1);
+  const [freeUsed, setFreeUsed] = useState<number | null>(null);
+  const [guest, setGuest] = useState(false);
   const [unlimited, setUnlimited] = useState(false);
   const [foundingAthlete, setFoundingAthlete] = useState(false);
   const [foundingMonthRemaining, setFoundingMonthRemaining] = useState(0);
@@ -75,6 +77,8 @@ const personalizedCoachSummary =
       const balance = await fetchEntitlementBalance();
       if (balance) {
         setRemaining(balance.remaining);
+        setFreeUsed(balance.freeUsed);
+        setGuest(balance.source === "device");
         setUnlimited(Boolean(balance.unlimited));
         setFoundingAthlete(Boolean(balance.foundingAthlete));
         setFoundingMonthRemaining(
@@ -774,10 +778,15 @@ const personalizedCoachSummary =
     </p>
   ) : null}
 
-  {!isSample &&
+  {!isSample && realAnalysis && !unlimited && !foundingAthlete && freeUsed === 1 && guest ? (
+        <a className="secondary-button" href="/login?next=%2F%23start-assessment">Create your free account and unlock two more assessments.</a>
+      ) : !isSample && realAnalysis && !guest && !unlimited && !foundingAthlete && freeUsed === 2 ? (
+        <p>You have one free assessment remaining.</p>
+      ) : null}
+      {!isSample &&
   realAnalysis &&
   !unlimited &&
-  remaining <= 0 &&
+  !guest && freeUsed !== null && remaining <= 0 &&
   !(foundingAthlete && foundingMonthRemaining > 0) ? (
     <div className="report-upgrade-wrap">
       <UpgradePanel source="report" remaining={remaining} compact />

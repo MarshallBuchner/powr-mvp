@@ -133,7 +133,7 @@ export function simulateConsumeAssessmentCredit(input: ConsumeBuckets): {
     next.foundingMonthUsed = input.foundingMonthUsed + 1;
     return { ok: true, consumedFrom: "founding", next };
   }
-  if (input.freeUsed < 1) {
+  if (input.freeUsed < 3) {
     next.freeUsed = input.freeUsed + 1;
     return { ok: true, consumedFrom: "free", next };
   }

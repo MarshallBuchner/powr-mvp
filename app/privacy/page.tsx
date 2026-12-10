@@ -115,6 +115,11 @@ export default function PrivacyPage() {
       <section className="legal-section">
         <h2>Skating videos and frames</h2>
         <p>
+          For free guest assessments, POWR keeps a hashed device identifier for up to one year
+          and a rotating network identifier for up to one day to limit duplicate use.
+          These identifiers are used for assessment access.
+        </p>
+        <p>
           When you choose a video, the file remains on your device for preview
           and local frame sampling. We do not upload the original video file to
           POWR servers or object storage, and we do not attach the video blob to

@@ -247,7 +247,7 @@ export async function POST(request: NextRequest) {
       authed.user.id,
       authed.user.email,
     );
-    return NextResponse.json(status, {
+    return NextResponse.json({ ...status, firstSetup: !current.onboardingComplete }, {
       headers: { "Cache-Control": "no-store" },
     });
   } catch (error) {

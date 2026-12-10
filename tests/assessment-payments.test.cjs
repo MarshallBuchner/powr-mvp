@@ -165,7 +165,7 @@ test('entitlement response prefers founding remaining and never exposes emails',
   const res = pe.entitlementResponse(state, 'profile', { founding: bal });
   assert.equal(res.foundingAthlete, true);
   assert.equal(res.foundingMonthRemaining, 16);
-  assert.equal(res.remaining, 16 + 5);
+  assert.equal(res.remaining, 16 + 2 + 5);
   assert.equal(res.canRun, true);
   assert.equal('email' in res, false);
   const json = JSON.stringify(res);
@@ -193,9 +193,9 @@ test('founding consume order: complimentary before paid credits', () => {
     activatedAt: '2026-09-01T00:00:00Z',
   };
   assert.equal(pe.canRunWithFounding(state, bal), true);
-  // founding(20) + freeLeft(1) + credits(5)
-  assert.equal(pe.remainingWithFounding(state, bal), 26);
-  assert.equal(pe.canRunWithFounding({ freeUsed: 1, credits: 0, unlockedSessionIds: [] }, {
+  // founding(20) + freeLeft(3) + credits(5)
+  assert.equal(pe.remainingWithFounding(state, bal), 28);
+  assert.equal(pe.canRunWithFounding({ freeUsed: 3, credits: 0, unlockedSessionIds: [] }, {
     ...bal, monthRemaining: 0, monthUsed: 20,
   }), false);
 });
@@ -221,7 +221,7 @@ test('after 20th complimentary consume, next assessment uses paid credits', () =
   let buckets = {
     foundingActive: true,
     foundingMonthUsed: 19,
-    freeUsed: 1,
+    freeUsed: 3,
     credits: 5,
   };
 
@@ -246,7 +246,7 @@ test('after 20th complimentary consume, next assessment uses paid credits', () =
   assert.equal(balAfter20.active, true);
   assert.equal(balAfter20.monthRemaining, 0);
 
-  const state = { freeUsed: 1, credits: 4, unlockedSessionIds: [] };
+  const state = { freeUsed: 3, credits: 4, unlockedSessionIds: [] };
   assert.equal(pe.canRunWithFounding(state, balAfter20), true);
   assert.equal(pe.remainingWithFounding(state, balAfter20), 4);
 
@@ -274,7 +274,7 @@ test('founding exhausted with no credits surfaces purchase + renew messaging', (
   const empty = mod.simulateConsumeAssessmentCredit({
     foundingActive: true,
     foundingMonthUsed: 20,
-    freeUsed: 1,
+    freeUsed: 3,
     credits: 0,
   });
   assert.equal(empty.ok, false);
@@ -287,7 +287,7 @@ test('founding exhausted with no credits surfaces purchase + renew messaging', (
     founding_month_used: 20,
   }, { currentMonthKey: '2026-10', now: new Date('2026-10-15T12:00:00Z') });
 
-  const state = { freeUsed: 1, credits: 0, unlockedSessionIds: [] };
+  const state = { freeUsed: 3, credits: 0, unlockedSessionIds: [] };
   const api = pe.entitlementResponse(state, 'profile', { founding: bal });
   assert.equal(api.canRun, false);
   assert.equal(api.remaining, 0);
@@ -311,8 +311,12 @@ test('ordinary customer consume path ignores founding when not activated', () =>
   });
   assert.equal(first.consumedFrom, 'free');
   const second = mod.simulateConsumeAssessmentCredit(first.next);
-  assert.equal(second.consumedFrom, 'paid');
-  assert.equal(second.next.credits, 4);
+  assert.equal(second.consumedFrom, 'free');
+  const third = mod.simulateConsumeAssessmentCredit(second.next);
+  assert.equal(third.consumedFrom, 'free');
+  const fourth = mod.simulateConsumeAssessmentCredit(third.next);
+  assert.equal(fourth.consumedFrom, 'paid');
+  assert.equal(fourth.next.credits, 4);
 });
 
 test('activateFoundingAthleteIfEligible rejects unverified and non-allowlisted users', async () => {
